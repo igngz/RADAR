@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kripto Radar</title>
+<style>
+:root{--bg:#e6eaee;--surface:#f7f9fa;--ink:#172230;--mute:#66727f;--line:#cbd3da;--long:#0e7c6b;--short:#b8432f;--warn:#9a6a14;--sel:#dfe7ec}
+@media (prefers-color-scheme:dark){:root{--bg:#141b22;--surface:#1c252e;--ink:#e4eaef;--mute:#8d9aa6;--line:#2f3b46;--long:#3fb9a3;--short:#e0725d;--warn:#d9a441;--sel:#26323d}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 "Avenir Next","Segoe UI",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+header{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;padding:14px 20px;border-bottom:1px solid var(--line);background:var(--surface)}
+h1{font-size:19px;margin:0;font-weight:650;letter-spacing:-.01em}
+.src{padding:2px 9px;border-radius:99px;font-size:13px;border:1px solid var(--line);color:var(--mute)}
+.src.demo{color:var(--warn);border-color:var(--warn)}
+.sp{flex:1}
+button{font:inherit;color:inherit;background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:5px 12px;cursor:pointer}
+button:hover{background:var(--sel)}button.on{background:var(--ink);color:var(--surface);border-color:var(--ink)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--long);outline-offset:2px}
+.meta{color:var(--mute);font-size:14px}
+main{display:grid;grid-template-columns:minmax(380px,5fr) 6fr;gap:20px;padding:20px;align-items:start}
+@media (max-width:900px){main{grid-template-columns:1fr}}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+.tools input{width:64px;font:inherit;padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink)}
+.list{background:var(--surface);border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.row{display:grid;grid-template-columns:96px 1fr 72px;gap:12px;align-items:center;padding:9px 14px;border-bottom:1px solid var(--line);cursor:pointer;width:100%;text-align:left;border-radius:0;border-width:0 0 1px}
+.row:last-child{border-bottom:0}.row.sel{background:var(--sel)}
+.sym{font-weight:650}.sub{font-size:12.5px;color:var(--mute)}
+.up{color:var(--long)}.dn{color:var(--short)}
+.gauge{position:relative;height:22px;background:linear-gradient(var(--line),var(--line)) center/1px 100% no-repeat}
+.gauge i{position:absolute;top:5px;height:12px;border-radius:2px}
+.gauge b{position:absolute;top:0;font-size:12.5px;font-weight:600;line-height:22px}
+.tag{text-align:right;font-weight:600;font-size:14px}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:18px 20px;position:sticky;top:12px}
+.panel h2{margin:0 0 2px;font-size:22px}
+.panel h3{margin:18px 0 6px;font-size:15px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th{font-weight:500;color:var(--mute);text-align:left;padding:3px 6px 3px 0}td{padding:4px 6px 4px 0;border-top:1px solid var(--line)}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:3px 16px;font-size:14px}.kv span:nth-child(odd){color:var(--mute)}
+.note{color:var(--warn);font-size:14px;margin:4px 0}
+.empty{padding:28px;color:var(--mute)}
+.tools select{font:inherit;padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink)}
+[hidden]{display:none!important}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:16px 20px;margin-bottom:16px}
+.card h3{margin:0 0 8px;font-size:16px}
+.verdict{font-size:16px;font-weight:550;margin:0 0 4px}
+td.n,th.n{text-align:right}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:16px}@media (max-width:760px){.two{grid-template-columns:1fr}}
+footer{padding:4px 20px 24px;color:var(--mute);font-size:13px;max-width:900px}
+svg text{font-size:11px;fill:var(--mute)}
+@media (prefers-reduced-motion:no-preference){.bar{transition:width .3s}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Kripto Radar</h1><span id="src" class="src"></span>
+  <nav><button data-v="sig" class="on">Sinyaller</button> <button data-v="bt">Backtest</button> <button data-v="paper">Sanal işlem</button> <button data-v="trend">BTC trend</button> <button data-v="scalp">Scalp</button></nav>
+  <span class="tools" style="margin:0"><label class="meta">Hesap <input id="eq" type="number" min="1" value="1000" style="width:84px"> $</label><label class="meta">Risk <input id="rk" type="number" min="0.1" step="0.1" value="1"> %</label><label class="meta">Kaldıraç <input id="lv" type="number" min="1" max="125" value="3"> x</label></span>
+  <span class="sp"></span><span id="meta" class="meta"></span>
+  <button id="scan">Şimdi tara</button>
+</header>
+<main id="sigView">
+  <section>
+    <div class="tools">
+      <button data-f="ALL" class="on">Tümü</button><button data-f="LONG">Long</button><button data-f="SHORT">Short</button><button data-f="SIG">Sinyal var</button>
+      <label class="meta">En az skor <input id="min" type="number" min="0" max="100" value="0"></label>
+      <span class="meta" id="rules"></span>
+    </div>
+    <div class="list" id="list"><div class="empty">İlk tarama yapılıyor, birkaç dakika sürebilir…</div></div>
+  </section>
+  <aside class="panel" id="detail"><div class="empty" style="padding:0">Soldan bir coin seç.</div></aside>
+</main>
+<main id="btView" hidden style="display:block;max-width:980px"></main>
+<main id="paperView" hidden style="display:block;max-width:980px"></main>
+<main id="trendView" hidden style="display:block;max-width:980px"></main>
+<main id="scalpView" hidden style="display:block;max-width:980px"></main>
+<footer>Bu panel yatırım tavsiyesi değildir; istatistiksel bir karar destek aracıdır. Hiçbir sinyal kazancı garanti etmez, kaldıraçlı işlemlerde teminatın tamamı kaybedilebilir. Bu sürüm emir açmaz.</footer>
+<script>
+let DATA = {results: [], status: {}}, filter = "ALL", selected = null;
+const $ = id => document.getElementById(id);
+const fmt = p => p == null ? "-" : p >= 1000 ? p.toLocaleString("tr-TR", {maximumFractionDigits: 1}) : p >= 1 ? p.toFixed(3) : p.toPrecision(4);
+const cls = v => v > 0 ? "up" : v < 0 ? "dn" : "";
+const dirText = {LONG: "Long", SHORT: "Short", NEUTRAL: "Bekle"};
+const tfName = {"1h": "1 saat", "4h": "4 saat", "1d": "Günlük", "1w": "Haftalık", "1M": "Aylık"};
+
+function gauge(score) {
+  const w = Math.min(Math.abs(score), 100) / 2, side = score >= 0 ? "left:50%" : `right:50%`, col = score >= 0 ? "var(--long)" : "var(--short)";
+  const lab = score >= 0 ? `left:calc(50% + ${w}% + 6px)` : `right:calc(50% + ${w}% + 6px)`;
+  return `<div class="gauge"><i class="bar" style="${side};width:${w}%;background:${col}"></i><b class="${cls(score)}" style="${lab}">${score > 0 ? "+" : ""}${Math.round(score)}</b></div>`;
+}
+
+function renderList() {
+  const min = +$("min").value || 0;
+  const rows = DATA.results.filter(r => Math.abs(r.score) >= min && (filter === "ALL" || (filter === "SIG" ? r.direction !== "NEUTRAL" : r.direction === filter)));
+  $("list").innerHTML = rows.length ? rows.map(r => `
+    <button class="row ${r.symbol === selected ? "sel" : ""}" data-s="${r.symbol}">
+      <div><div class="sym">${r.symbol.replace("/USDT", "")}</div><div class="sub">${fmt(r.price)} <span class="${cls(r.change24h)}">${r.change24h == null ? "" : (r.change24h > 0 ? "+" : "") + r.change24h.toFixed(1) + "%"}</span></div></div>
+      ${gauge(r.score)}
+      <div class="tag ${r.direction === "LONG" ? "up" : r.direction === "SHORT" ? "dn" : ""}">${dirText[r.direction]}<div class="sub" style="font-weight:400">${r.confluence} uyum</div></div>
+    </button>`).join("") : `<div class="empty">Bu filtreyle eşleşen coin yok.</div>`;
+}
+
+function chart(r) {
+  const p = r.plan, W = 560, H = 190, pad = 8, s = r.spark;
+  const lv = [...s, ...(p ? [p.stop, p.tp1, p.tp2] : [])];
+  const lo = Math.min(...lv), hi = Math.max(...lv), y = v => H - pad - (v - lo) / (hi - lo) * (H - 2 * pad), x = i => pad + i / (s.length - 1) * (W - 70);
+  let g = "";
+  const line = (v, c, t, dash) => g += `<line x1="${pad}" x2="${W - 62}" y1="${y(v)}" y2="${y(v)}" stroke="${c}" stroke-dasharray="${dash}" stroke-width="1"/><text x="${W - 58}" y="${y(v) + 4}" style="fill:${c}">${t}</text>`;
+  [...r.supports, ...r.resistances].forEach(l => { if (l.price > lo && l.price < hi) line(l.price, "var(--line)", fmt(l.price), "2 3"); });
+  if (p) { line(p.stop, "var(--short)", "Stop", "4 3"); line(p.tp1, "var(--long)", "TP1", "4 3"); line(p.tp2, "var(--long)", "TP2", "4 3"); line(p.entry, "var(--ink)", "Giriş", "1 0"); }
+  const d = s.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join("");
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Son 80 adet 4 saatlik kapanış grafiği">${g}<path d="${d}" fill="none" stroke="var(--ink)" stroke-width="1.6"/></svg>`;
+}
+
+function usd(v) { return "$" + v.toLocaleString("tr-TR", {maximumFractionDigits: v < 100 ? 2 : 0}); }
+function riskBlock(r, p) {
+  const s = p.stop_pct / 100, want = equity * riskPct / 100 / s, cap = equity * lev;
+  const N = Math.min(want, cap), margin = N / lev, long = r.direction === "LONG", mm = 0.005;
+  const liq = lev > 1 ? (long ? p.entry * (1 - 1 / lev + mm) : p.entry * (1 + 1 / lev - mm)) : null;
+  const liqFirst = liq != null && (long ? liq >= p.stop : liq <= p.stop);
+  const kv = `<span>Pozisyon büyüklüğü</span><span>${usd(N)} (hesabın %${(N / equity * 100).toFixed(0)}'i)</span>
+      <span>Gereken teminat (${lev}x)</span><span>${usd(margin)}</span>
+      <span>Stop olursa kayıp</span><span class="dn">≈ ${usd(N * s)} (hesabın %${(N * s / equity * 100).toFixed(2)}'i, ücretler hariç)</span>
+      <span>Likidasyon fiyatı</span><span>${liq == null ? "Yok (kaldıraçsız)" : "≈ " + fmt(liq)}</span>`;
+  const notes = [];
+  if (liqFirst) notes.push("DİKKAT: Likidasyon fiyatı stoptan önce geliyor; stop devreye girmeden pozisyon tasfiye olur. Kaldıracı düşür.");
+  if (want > cap) notes.push(`Bu kaldıraçla gereken ${usd(want)} pozisyona ulaşılamıyor; pozisyon ${usd(cap)} ile sınırlandı, gerçek risk planlanandan düşük.`);
+  if (lev > p.leverage) notes.push(`Sistem bu stop mesafesi için en fazla ${p.leverage}x önerir.`);
+  return {kv, notes: notes.map(n => `<div class="note">• ${n}</div>`).join("") + (liq != null ? `<div class="sub" style="margin-top:4px">Likidasyon fiyatı yaklaşık bir değerdir (izole marjin, %0,5 bakım teminatı varsayıldı). İşlem öncesi borsanın hesaplayıcısıyla doğrula.</div>` : "")};
+}
+
+function renderDetail() {
+  const r = DATA.results.find(x => x.symbol === selected);
+  if (!r) return;
+  const p = r.plan;
+  const rb = p ? riskBlock(r, p) : {kv: "", notes: ""};
+  $("detail").innerHTML = `
+    <h2>${r.symbol} <span class="${r.direction === "LONG" ? "up" : r.direction === "SHORT" ? "dn" : ""}">${dirText[r.direction]}</span></h2>
+    <div class="sub">Skor ${r.score} · ${r.confluence} zaman diliminde uyum${r.quality !== "-" ? " · Kalite: " + r.quality : ""}</div>
+    ${chart(r)}
+    ${p ? `<h3>İşlem planı</h3><div class="kv">
+      <span>Giriş</span><span>${fmt(p.entry)}</span>
+      <span>Stop</span><span class="dn">${fmt(p.stop)} (−%${p.stop_pct})</span>
+      <span>Hedef 1</span><span class="up">${fmt(p.tp1)} (${p.rr1}R)</span>
+      <span>Hedef 2</span><span class="up">${fmt(p.tp2)} (${p.rr2}R)</span>
+      <span>Önerilen tür</span><span>${p.mode}</span>
+      ${rb.kv}
+    </div><div class="sub" style="margin-top:6px">${p.management}</div>${rb.notes}` : `<h3>İşlem planı</h3><div class="sub">Şu an net bir sinyal yok; uzun ve kısa vadeli göstergeler yeterince uyumlu değil.</div>`}
+    ${r.notes.map(n => `<div class="note">• ${n}</div>`).join("")}
+    <h3>Zaman dilimleri</h3>
+    <table><tr><th>Dilim</th><th>Skor</th><th>RSI</th><th>MACD</th><th>ADX</th></tr>
+    ${Object.entries(r.tfs).map(([k, v]) => v ? `<tr><td>${tfName[k]}</td><td class="${cls(v.score)}">${v.score > 0 ? "+" : ""}${Math.round(v.score)}</td><td>${v.rsi == null ? "-" : v.rsi.toFixed(0)}</td><td class="${cls(v.macd_hist)}">${v.macd_hist > 0 ? "pozitif" : "negatif"}</td><td>${v.adx == null ? "-" : v.adx.toFixed(0)}</td></tr>` : `<tr><td>${tfName[k]}</td><td colspan="4" class="sub">Yeterli veri yok</td></tr>`).join("")}</table>
+    <h3>Destek / direnç</h3>
+    <div class="kv"><span>Direnç</span><span>${r.resistances.map(l => fmt(l.price) + " (" + l.touches + ")").join(" · ") || "-"}</span>
+    <span>Destek</span><span>${r.supports.map(l => fmt(l.price) + " (" + l.touches + ")").join(" · ") || "-"}</span></div>
+    <div class="sub" style="margin-top:4px">Parantez içi: seviyenin kaç kez test edildiği.</div>`;
+}
+
+function renderStatus() {
+  const s = DATA.status;
+  $("src").textContent = s.source || "…"; $("src").classList.toggle("demo", !!s.demo);
+  $("scan").disabled = !!s.scanning;
+  if (DATA.params) $("rules").textContent = "Kural seti: " + ruleTxt(DATA.params);
+  $("scan").textContent = s.scanning ? `Taranıyor ${s.progress}/${s.total}` : "Şimdi tara";
+  $("meta").textContent = s.error ? "Hata: " + s.error : s.last_scan ? "Son tarama " + new Date(s.last_scan).toLocaleTimeString("tr-TR", {hour: "2-digit", minute: "2-digit"}) : "";
+}
+
+async function load() {
+  try { DATA = await (await fetch("/api/signals")).json(); } catch (e) { $("meta").textContent = "Sunucuya ulaşılamıyor"; return; }
+  renderStatus(); renderList(); if (selected) renderDetail();
+}
+$("list").addEventListener("click", e => { const b = e.target.closest(".row"); if (b) { selected = b.dataset.s; renderList(); renderDetail(); } });
+document.querySelectorAll("[data-f]").forEach(b => b.onclick = () => { filter = b.dataset.f; document.querySelectorAll("[data-f]").forEach(x => x.classList.toggle("on", x === b)); renderList(); });
+$("min").oninput = renderList;
+$("scan").onclick = async () => { await fetch("/api/scan", {method: "POST"}); setTimeout(load, 400); };
+load(); setInterval(load, 4000);
+
+// ---------- Backtest ----------
+let BT = null, view = "sig", unit = "USD", btP = {min_score: 60, stop_atr: 3.5, min_adx: 25, stop_snap: 0, n_symbols: 10, new_only: 0, days: 1460, max_hold_h: 240, cost_mult: 1}, equity = 1000, riskPct = 1, lev = 3;
+function fm(v, signed = true) {          // v: R cinsinden değer -> seçili birimde metin
+  if (v == null) return "-";
+  const plus = signed && v > 0 ? "+" : "";
+  if (unit === "R") return plus + (Math.round(v * 100) / 100) + "R";
+  const d = v * equity * riskPct / 100, a = Math.abs(d);
+  return (d < 0 ? "−" : plus) + "$" + a.toLocaleString("tr-TR", {maximumFractionDigits: a < 100 ? 2 : 0});
+}
+const pct = v => v == null ? "-" : v;
+function curveSvg(c, split, splitLabel = "Son %40 başlıyor") {
+  if (!c || c.length < 2) return "";
+  const W = 900, H = 200, p = 8, t0 = c[0][0], t1 = c[c.length - 1][0], ys = c.map(x => x[1]).concat([0]);
+  const lo = Math.min(...ys), hi = Math.max(...ys), X = t => p + (t - t0) / (t1 - t0 || 1) * (W - 2 * p), Y = v => H - p - (v - lo) / (hi - lo || 1) * (H - 2 * p);
+  const d = c.map((x, i) => `${i ? "L" : "M"}${X(x[0]).toFixed(1)},${Y(x[1]).toFixed(1)}`).join("");
+  const sx = split == null ? null : X(Math.min(Math.max(split, t0), t1));
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Kümülatif sonuç eğrisi"><line x1="${p}" x2="${W - p}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--line)"/>${sx == null ? "" : `<line x1="${sx}" x2="${sx}" y1="${p}" y2="${H - p}" stroke="var(--mute)" stroke-dasharray="4 3"/><text x="${sx + 5}" y="${p + 10}">${splitLabel}</text>`}<path d="${d}" fill="none" stroke="var(--ink)" stroke-width="1.6"/><text x="${p}" y="${Y(0) - 4}">${fm(0, false)}</text><text x="${W - 8}" text-anchor="end" y="${Y(c[c.length - 1][1]) - 6}" class="${cls(c[c.length - 1][1])}">${fm(c[c.length - 1][1])}</text></svg>`;
+}
+const mrow = (label, f, ...ms) => `<tr><td>${label}</td>${ms.map(m => `<td class="n">${m && m.n ? f(m) : "-"}</td>`).join("")}</tr>`;
+function mtable(title, rows) {
+  const keys = Object.keys(rows).filter(k => rows[k] && rows[k].n);
+  return `<div class="card"><h3>${title}</h3><table><tr><th></th><th class="n">İşlem</th><th class="n">İsabet</th><th class="n">Beklenti</th><th class="n">Toplam</th></tr>${keys.map(k => { const m = rows[k]; return `<tr><td>${k}</td><td class="n">${m.n}</td><td class="n">${m.win_rate}%</td><td class="n ${cls(m.expectancy)}">${fm(m.expectancy)}</td><td class="n ${cls(m.total_r)}">${fm(m.total_r)}</td></tr>`; }).join("")}</table></div>`;
+}
+const stopTxt = p => `stop ${p.stop_atr ?? "-"}×ATR${p.stop_snap === 0 ? " (sabit)" : ""}`;
+function ruleTxt(p) {
+  let t = `skor ≥${p.min_score ?? "-"} · ${stopTxt(p)} · ADX ≥${p.min_adx ?? "-"}`;
+  if (p.new_only) t += ` · yalnız yeni coinler (ilk ${p.n_symbols} içinden)`; else if (p.n_symbols && p.n_symbols !== 10) t += ` · ${p.n_symbols} coin`;
+  if (p.days && p.days !== 1460) t += ` · ${p.days} gün`;
+  if (p.max_hold_h && p.max_hold_h !== 240) t += ` · tutuş ${p.max_hold_h}s`;
+  if (p.cost_mult && p.cost_mult !== 1) t += ` · maliyet ×${p.cost_mult}`;
+  return t;
+}
+function histCard() {
+  const hs = (BT.history || []).slice().reverse();
+  if (!hs.length) return "";
+  const ex = m => m && m.n ? `<span class="${cls(m.expectancy)}">${fm(m.expectancy)}</span>` : "-";
+  return `<div class="card"><h3>Önceki denemeler</h3><table><tr><th>Ayarlar</th><th class="n">İşlem</th><th class="n">Tümü</th><th class="n">İlk %60</th><th class="n">Son %40</th></tr>${hs.map(x => `<tr><td>${new Date(x.t).toLocaleString("tr-TR", {day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit"})} · ${ruleTxt(x.params)}${x.demo ? " · demo" : ""}</td><td class="n">${x.all.n}</td><td class="n">${ex(x.all)}</td><td class="n">${ex(x.first)}</td><td class="n">${ex(x.last)}</td></tr>`).join("")}</table><div class="sub" style="margin-top:6px">Değerler işlem başına beklentidir (ücretler dahil). İki dönemde de pozitif ve tutarlı olanlar umut vericidir.</div></div>`;
+}
+const ci = m => m && m.n && m.ci_lo != null ? `${fm(m.ci_lo)} … ${fm(m.ci_hi)}` : "-";
+const day = ms => new Date(ms).toLocaleDateString("tr-TR", {day: "2-digit", month: "2-digit", year: "2-digit"});
+const pTxt = p => p ? `skor ≥${p.min_score} · stop ${p.stop_atr}×ATR · ADX ≥${p.min_adx}` : "uygun ayar yok, işlem açılmadı";
+const pc = v => v == null ? "-" : (v > 0 ? "+" : "") + v.toLocaleString("tr-TR", {maximumFractionDigits: 1}) + "%";
+const momP = p => p ? `${p.lookback} gün · en güçlü ${p.top_k} coin · ${({none: "filtre yok", abs: "yalnız yükselenler", btc: "BTC EMA200 filtresi"})[p.filter]}` : "uygun ayar yok, nakitte kalındı";
+function multiCurve(series) {
+  const all = series.flatMap(s => s.c);
+  if (all.length < 2) return "";
+  const W = 900, H = 220, p = 8, t0 = Math.min(...all.map(x => x[0])), t1 = Math.max(...all.map(x => x[0])), ys = all.map(x => x[1]).concat([0]);
+  const lo = Math.min(...ys), hi = Math.max(...ys), X = t => p + (t - t0) / (t1 - t0 || 1) * (W - 140), Y = v => H - p - (v - lo) / (hi - lo || 1) * (H - 2 * p);
+  let g = `<line x1="${p}" x2="${W - 132}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--line)"/>`;
+  const labs = series.map(s => { const L = s.c[s.c.length - 1]; g += `<path d="${s.c.map((x, i) => `${i ? "L" : "M"}${X(x[0]).toFixed(1)},${Y(x[1]).toFixed(1)}`).join("")}" fill="none" stroke="${s.col}" stroke-width="${s.w || 1.4}"/>`; return {y: Y(L[1]), t: `${s.name} ${pc(L[1])}`, col: s.col}; });
+  labs.sort((a, b) => a.y - b.y); for (let i = 1; i < labs.length; i++) labs[i].y = Math.max(labs[i].y, labs[i - 1].y + 13);
+  labs.forEach(l => { g += `<text x="${W - 126}" y="${l.y + 4}" style="fill:${l.col};font-weight:600">${l.t}</text>`; });
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Momentum, eşit ağırlıklı evren ve BTC birikimli getiri eğrileri">${g}</svg>`;
+}
+function momentumCard() {
+  const q = BT.momentum;
+  if (!q) return `<div class="card"><h3>Momentum rotasyonu</h3><div class="sub">Henüz çalıştırılmadı. Her pazartesi, o ayın hacme göre ilk 20 coini arasından son dönemde en çok yükselenleri alıp bir hafta tutar; ayarlar walk-forward ile seçilir ve sonuç aynı coinleri eşit ağırlıkla tutmakla ve BTC ile karşılaştırılır. Güvenilirlik testinin indirdiği veriyi kullanır.</div></div>`;
+  const row = (label, m, note, bold) => `<tr><td>${bold ? "<b>" + label + "</b>" : label}${note ? `<div class="sub">${note}</div>` : ""}</td><td class="n ${cls(m.total)}">${pc(m.total)}</td><td class="n ${cls(m.cagr)}">${pc(m.cagr)}</td><td class="n">${m.sharpe ?? "-"}</td><td class="n dn">${m.max_dd == null ? "-" : "−" + m.max_dd + "%"}</td><td class="n">${m.win_weeks ?? "-"}%</td></tr>`;
+  const ex = q.excess;
+  return `<div class="card"><h3>Momentum rotasyonu (walk-forward)</h3><p class="verdict">${q.verdict}</p>
+    <div class="sub">${new Date(q.generated).toLocaleString("tr-TR")} · test dönemi ${day(q.first_test)} – ${day(q.t1)} (${q.wf.n} hafta) · her ay hacme göre ilk ${q.params.n_universe} coin · yön başına ücret %${q.fee_pct} + kayma %${q.slippage_pct}, portföy değişimi kadar${q.demo ? " · DEMO VERİSİ" : ""}</div>
+    <div style="overflow-x:auto"><table style="margin-top:10px"><tr><th>Strateji (hepsi aynı dönem, hesabın %'si)</th><th class="n">Toplam</th><th class="n">Yıllık</th><th class="n">Sharpe</th><th class="n">En büyük düşüş</th><th class="n">Kazançlı hafta</th></tr>
+      ${row("Momentum, walk-forward", q.wf, "ayar her pencerede yalnız geçmişe bakarak seçildi — en gerçekçi", true)}
+      ${row("Momentum, sabit ayar", q.fixed, momP(q.fixed_params))}
+      ${row("Momentum, geriye dönük en iyi", q.hindsight, momP(q.hindsight_params) + " — geleceği bilerek seçildi, ulaşılamaz")}
+      ${row("Eşit ağırlıklı evren", q.ew, "aynı 20 coinin hepsi, haftalık dengeleme — asıl kıyas")}
+      ${row("BTC al-tut", q.btc, "")}
+      ${row("BTC trend", q.btc_trend, "BTC günlük kapanışı EMA200'ün üstündeyse BTC, altındaysa nakit")}</table></div>
+    <div class="sub" style="margin-top:6px">Momentum − eşit ağırlık farkı: yıllık ortalama ${pc(ex.ann_mean)} (%95 aralık ${pc(ex.ci_lo)} … ${pc(ex.ci_hi)}, t ${ex.t_stat ?? "-"}). Aralık sıfırı kapsıyorsa seçim, coinleri rastgele tutmaktan anlamlı derecede iyi değildir. ${q.n_combos} ayarın ${q.n_better}'i test döneminde eşit ağırlığı geçti. Sharpe: yıllık getirinin oynaklığa oranı (1'in üstü iyi sayılır).</div></div>
+    <div class="card"><h3>Birikimli getiri (test dönemi)</h3>${multiCurve([{name: "Momentum", c: q.curves.wf, col: "var(--ink)", w: 2}, {name: "Eşit ağırlık", c: q.curves.ew, col: "var(--mute)"}, {name: "BTC", c: q.curves.btc, col: "var(--warn)"}])}
+    <div style="overflow-x:auto"><table style="margin-top:8px"><tr><th>Pencere</th><th>Seçilen ayar (önceki veriye göre)</th><th class="n">Momentum</th><th class="n">Eşit ağırlık</th><th class="n">BTC</th></tr>
+      ${q.windows.map(w => `<tr><td>${day(w.from)} – ${day(Math.min(w.to, q.t1))}</td><td>${momP(w.params)}</td><td class="n ${cls(w.total)}">${pc(w.total)}</td><td class="n ${cls(w.ew_total)}">${pc(w.ew_total)}</td><td class="n ${cls(w.btc_total)}">${pc(w.btc_total)}</td></tr>`).join("")}</table></div>
+    <div class="sub" style="margin-top:6px">Son hafta tutulanlar: ${q.last_held.length ? q.last_held.map(s => s.replace("/USDT", "")).join(", ") : "nakit"}.</div></div>`;
+}
+function rulesCard() {
+  const q = BT.rules;
+  if (!q) return `<div class="card"><h3>İndikatör kuralları + kaldıraç</h3><div class="sub">Henüz çalıştırılmadı. Donchian, EMA kesişimi, MACD, RSI ve Supertrend kurallarını BTC, ETH ve SOL'de walk-forward ile test eder; aynı kararları 1x, 3x ve 5x kaldıraçla (vadeli ücret, funding ve likidasyon dahil) karşılaştırır.</div></div>`;
+  const L = q.leverages.map(String);
+  const cell = m => m && m.n ? `<td class="n ${cls(m.total)}">${pc(m.total)}</td><td class="n dn">−${m.max_dd}%</td><td class="n">${m.liquidations ? `<span class="dn">${m.liquidations}</span>` : "0"}</td>` : `<td class="n">-</td><td class="n">-</td><td class="n">-</td>`;
+  const head = L.map(l => `<th class="n" colspan="3" style="text-align:center">${l}x</th>`).join("");
+  const sub = L.map(() => `<th class="n">Toplam</th><th class="n">Düşüş</th><th class="n">Likid.</th>`).join("");
+  const rows = q.rules.map(r => { const m1 = r.lev["1"]; return `<tr><td>${r.name}<div class="sub">1x yıllık ${pc(m1.cagr)} · %95 aralık ${pc(m1.ci_lo)} … ${pc(m1.ci_hi)} · t ${m1.t_stat ?? "-"} · ${m1.trades} işlem</div></td>${L.map(l => cell(r.lev[l])).join("")}</tr>`; }).join("");
+  const holdRow = `<tr><td><i>Aynı coinleri tut</i><div class="sub">${q.assets.map(s => s.replace("/USDT", "")).join(", ")} eşit ağırlık, sürekli long (kıyas)</div></td>${L.map(l => cell(q.hold[l])).join("")}</tr>`;
+  const det = q.rules.map(r => `<tr><td>${r.name}</td><td>${r.windows.map(w => `<div>${day(w.from)}: ${w.params} · ${w.both ? "long+short" : "yalnız long"} <span class="${cls(w.total)}">(${pc(w.total)})</span></div>`).join("")}</td><td class="sub">${r.hindsight_params} → ${pc(r.hindsight.total)}</td></tr>`).join("");
+  return `<div class="card"><h3>İndikatör kuralları + kaldıraç (walk-forward)</h3><p class="verdict">${q.verdict}</p>
+    <div class="sub">${new Date(q.generated).toLocaleString("tr-TR")} · test dönemi ${day(q.first_test)} – ${day(q.t1)} · hesap ${q.assets.map(s => s.replace("/USDT", "")).join(", ")} arasında eşit bölünür · vadeli ücret %${q.fee_pct} + kayma %${q.slippage_pct} (yön başına, büyüklük üzerinden) · funding günlük %${q.funding_pct_day} (long öder, short alır)${q.btc_bh != null ? ` · aynı dönemde BTC al-tut ${pc(q.btc_bh)}` : ""}${q.demo ? " · DEMO VERİSİ" : ""}</div>
+    <div style="overflow-x:auto"><table style="margin-top:10px"><tr><th>Kural</th>${head}</tr><tr><th></th>${sub}</tr>${rows}${holdRow}</table></div>
+    <div class="sub" style="margin-top:6px">Kararlar 1x sonuçlarına göre seçildi ve tüm kaldıraçlarda aynıdır; fark yalnızca pozisyon büyüklüğündedir. Likid.: teminatın tamamının gittiği alt hesap sayısı (likide olan coin hesabı test sonuna kadar sıfırda kalır). %95 aralık yıllık ortalama getiri içindir; sıfırı kapsıyorsa sonuç şansla açıklanabilir. ${q.rules.length} kural denendiği için en iyisinin şans eseri iyi görünme olasılığı da hesaba katılmalı.</div>
+    <details style="margin-top:8px"><summary class="meta">Pencere bazında seçilen ayarlar</summary><div style="overflow-x:auto"><table style="margin-top:6px"><tr><th>Kural</th><th>Seçilen ayar (1x test sonucu)</th><th>Geriye dönük en iyi (ulaşılamaz)</th></tr>${det}</table></div></details></div>`;
+}
+function variantCard(q) {
+  const vs = q.variants || [];
+  if (vs.length < 2) return "";
+  const sig = m => !m || !m.n ? "-" : m.ci_lo > 0 ? `<span class="up">anlamlı</span>` : "şans olabilir";
+  const win = ws => ws.map(x => x == null ? "·" : `<span class="${cls(x)}">${x > 0 ? "+" : ""}${(Math.round(x * 100) / 100).toFixed(2)}</span>`).join(" ");
+  return `<div class="card"><h3>Strateji varyantları (hepsi walk-forward)</h3>
+    <div style="overflow-x:auto"><table><tr><th>Varyant</th><th class="n">İşlem</th><th class="n">Beklenti</th><th class="n">%95 aralık</th><th class="n">t</th><th class="n">Toplam</th><th class="n">En büyük düşüş</th><th>Sonuç</th><th>6 aylık pencereler (R)</th></tr>
+    ${vs.map(v => { const m = v.wf; return `<tr><td>${v.name}</td><td class="n">${m.n || 0}</td><td class="n ${cls(m.expectancy)}">${m.n ? fm(m.expectancy) : "-"}</td><td class="n" style="white-space:nowrap">${ci(m)}</td><td class="n">${m.t_stat ?? "-"}</td><td class="n ${cls(m.total_r)}">${m.n ? fm(m.total_r) : "-"}</td><td class="n">${m.n ? fm(-m.max_dd) : "-"}</td><td>${sig(m)}</td><td class="sub" style="white-space:nowrap">${win(v.windows)}</td></tr>`; }).join("")}</table></div>
+    <div class="sub" style="margin-top:6px">Yalnız long: short açılmaz. BTC rejim filtresi: BTC günlük kapanışı 200 günlük EMA'nın üstündeyse yalnız long, altındaysa yalnız short. İz süren stop: hedef yok; stop, en uç fiyatı stop mesafesi kadar geriden takip eder (en fazla 30 gün). Dikkat: ne kadar çok varyant denenirse birinin şans eseri iyi çıkma olasılığı o kadar artar. Bir varyantı ancak aralığın alt ucu açıkça sıfırın üstündeyse ve pencerelerin çoğunda pozitifse ciddiye al.</div></div>`;
+}
+function robustCard() {
+  const q = BT.robust;
+  if (!q) return `<div class="card"><h3>Güvenilirlik testi</h3><div class="sub">Henüz çalıştırılmadı. Bu test, normal backtest'in iki iyimserlik kaynağını giderir: coinleri her ay O GÜNÜN hacmine göre seçer (bugünün popüler coinleri yerine) ve ayarları her pencerede yalnızca geçmişe bakarak seçer (walk-forward). Gerçek veride ilk çalıştırma, ~${80} coinin geçmişi indirileceği için 10-20 dakika sürebilir; sonrakiler önbellekten hızlıdır.</div></div>`;
+  const row = (label, m, note) => `<tr><td>${label}${note ? `<div class="sub">${note}</div>` : ""}</td><td class="n">${m.n || 0}</td><td class="n">${m.n ? m.win_rate + "%" : "-"}</td><td class="n ${cls(m.expectancy)}">${m.n ? fm(m.expectancy) : "-"}</td><td class="n" style="white-space:nowrap">${ci(m)}</td><td class="n">${m.t_stat ?? "-"}</td><td class="n ${cls(m.total_r)}">${m.n ? fm(m.total_r) : "-"}</td><td class="n">${m.n ? fm(-m.max_dd) : "-"}</td></tr>`;
+  const uniq = new Set(q.universe.flatMap(u => u.symbols));
+  const btc = q.buy_hold["BTC/USDT"];
+  return `<div class="card"><h3>Güvenilirlik testi (walk-forward)</h3>
+    <p class="verdict">${q.verdict}</p>
+    <div class="sub">${new Date(q.generated).toLocaleString("tr-TR")} · test dönemi ${day(q.first_test)} – ${day(q.t1)} (öncesindeki ${Math.round((q.first_test - q.t0) / 864e5)} gün yalnız ayar seçimi için) · her ay hacme göre ilk ${q.params.n_symbols} coin${q.demo ? " · DEMO VERİSİ" : ""}${btc != null ? ` · aynı dönemde BTC al-tut: ${btc > 0 ? "+" : ""}${btc}%` : ""}</div>
+    <table style="margin-top:10px"><tr><th>Yöntem (hepsi aynı test dönemi)</th><th class="n">İşlem</th><th class="n">İsabet</th><th class="n">Beklenti</th><th class="n">%95 aralık</th><th class="n">t</th><th class="n">Toplam</th><th class="n">En büyük düşüş</th></tr>
+      ${row("Normal backtest yöntemi", q.biased, `bugünün ilk ${q.today_top.length} coini, ${pTxt(q.fixed_params)} — yanlı`)}
+      ${row("Dönemin coinleri, sabit ayar", q.fixed, `${pTxt(q.fixed_params)} — ayar tüm geçmişe bakılarak seçilmişti, hâlâ iyimser`)}
+      ${row("<b>Walk-forward</b>", q.wf, "dönemin coinleri, ayar her pencerede yalnız geçmişe bakarak seçildi — en gerçekçi")}
+      ${row("Geriye dönük en iyi ayar", q.hindsight, `${pTxt(q.hindsight_params)} — geleceği bilerek seçildi, ulaşılamaz üst sınır`)}</table>
+    <div class="sub" style="margin-top:6px">%95 aralık, beklentinin şans payıyla birlikte nerede olabileceğini gösterir (bootstrap). Alt ucu sıfırın üstündeyse sonuç şansla açıklanamaz. t-değeri 2'nin altındaysa kanıt zayıftır. Denenen ${q.n_combos} ayarın ${q.n_positive}/${q.n_valid}'i test döneminde pozitif çıktı${q.n_valid && q.n_positive / q.n_valid > 0.8 ? " (çoğu pozitifse sonuç ayardan çok piyasa yönünden geliyor olabilir)" : ""}.</div></div>
+    ${variantCard(q)}
+    <div class="card"><h3>Walk-forward kümülatif sonuç <span class="sub" style="font-weight:400">(mevcut kurallar)</span></h3>${curveSvg(q.curve, null)}
+    <table style="margin-top:8px"><tr><th>Pencere</th><th>Seçilen ayar (önceki veriye göre)</th><th class="n">Eğitim işlemi</th><th class="n">Test işlemi</th><th class="n">Test beklentisi</th><th class="n">Test toplamı</th></tr>
+      ${q.windows.map(w => `<tr><td>${day(w.from)} – ${day(Math.min(w.to, q.t1))}</td><td>${pTxt(w.params)}</td><td class="n">${w.train_n}</td><td class="n">${w.n}</td><td class="n ${cls(w.expectancy)}">${w.n ? fm(w.expectancy) : "-"}</td><td class="n ${cls(w.total_r)}">${w.n ? fm(w.total_r) : "-"}</td></tr>`).join("")}</table></div>
+    <div class="two">${mtable("Walk-forward, yöne göre", q.wf_by_dir)}
+    <div class="card"><h3>Coin evreni</h3><div class="kv"><span>Aday havuzu</span><span>${q.pool} coin (bugünün ilk ${40}'ı + geçmişte büyük olanlar), verisi alınan ${q.loaded}</span>
+      <span>Dönem boyunca evrene giren</span><span>${uniq.size} farklı coin</span><span>İşlem yapılan</span><span>${q.traded.length} coin</span>
+      <span>Bugünün ilk ${q.today_top.length}'u</span><span>${q.today_top.map(s => s.replace("/USDT", "")).join(", ")}</span></div>
+      <div class="sub" style="margin-top:6px">Binance'ten tamamen kalkmış coinlerin (ör. LUNA, FTT'nin eski hali) verisi alınamadığından yanlılık tamamen sıfırlanamaz.${q.errors.length ? ` Alınamayan: ${q.errors.map(e => e.split(":")[0].replace("/USDT", "")).join(", ")}.` : ""}</div></div></div>`;
+}
+function renderBt() {
+  const s = BT.status, r = BT.result, busy = k => s.running && (s.kind || "basic") === k;
+  let h = `<div class="card"><button id="btRun" ${s.running ? "disabled" : ""}>${busy("basic") ? `Test sürüyor ${s.progress}/${s.total}` : "Backtest'i çalıştır"}</button>
+    <button id="rbRun" ${s.running ? "disabled" : ""}>${busy("robust") ? `Güvenilirlik testi sürüyor ${s.progress}/${s.total}` : "Güvenilirlik testini çalıştır"}</button>
+    <button id="mmRun" ${s.running ? "disabled" : ""}>${busy("momentum") ? `Momentum testi sürüyor ${s.progress}/${s.total}` : "Momentum testini çalıştır"}</button>
+    <button id="rlRun" ${s.running ? "disabled" : ""}>${busy("rules") ? `İndikatör testi sürüyor ${s.progress}/${s.total}` : "İndikatör + kaldıraç testini çalıştır"}</button>
+    <span class="meta" style="margin-left:10px">${s.error ? "Hata: " + s.error : r ? `Son çalıştırma: ${new Date(r.generated).toLocaleString("tr-TR")} · ${r.symbols.length} coin · son ${r.days} gün · ${ruleTxt(r.params)}${r.demo ? " · DEMO VERİSİ" : ""}` : ""}</span>
+    <div class="tools" style="margin:12px 0 0"><span class="meta">Deney ayarları:</span>
+      <label class="meta">En az skor <input id="bt_ms" type="number" min="0" max="100" value="${btP.min_score}"></label>
+      <label class="meta">Stop (ATR ×) <input id="bt_sa" type="number" min="0.5" max="6" step="0.5" value="${btP.stop_atr}"></label>
+      <label class="meta">Stop türü <select id="bt_sn"><option value="1" ${btP.stop_snap === 1 ? "selected" : ""}>Yakın destek/direnç (eski)</option><option value="0" ${btP.stop_snap === 0 ? "selected" : ""}>Sabit ATR</option></select></label>
+      <label class="meta">En az ADX (4s) <input id="bt_adx" type="number" min="0" max="60" value="${btP.min_adx}"> <span class="sub">0 = kapalı</span></label></div>
+    <div class="tools" style="margin:8px 0 0"><span class="meta">Dayanıklılık testleri:</span>
+      <label class="meta">Coin sayısı <input id="bt_n" type="number" min="3" max="60" value="${btP.n_symbols}"></label>
+      <label class="meta"><input id="bt_new" type="checkbox" ${btP.new_only ? "checked" : ""}> yalnız yeni coinler (ilk 10 hariç)</label>
+      <label class="meta">Dönem (gün) <input id="bt_days" type="number" min="90" max="1825" value="${btP.days}"></label>
+      <label class="meta">Maks. tutuş (saat) <input id="bt_hold" type="number" min="24" max="720" value="${btP.max_hold_h}"></label>
+      <label class="meta">Maliyet × <input id="bt_cost" type="number" min="0.5" max="5" step="0.5" value="${btP.cost_mult}"></label></div>
+    <div class="tools" style="margin:12px 0 0">
+      <button data-u="USD" class="${unit === "USD" ? "on" : ""}">Dolar ($)</button><button data-u="R" class="${unit === "R" ? "on" : ""}">R</button>
+</div>
+    <div class="sub" style="margin-top:8px">Aynı sinyal ve plan kurallarını geçmiş veride mum mum çalıştırır. Gerçek Binance verisinde birkaç dakika sürer. 1R, stop vurulursa kaybedeceğin tutardır: bu ayarlarla 1R = $${(equity * riskPct / 100).toLocaleString("tr-TR", {maximumFractionDigits: 2})}. Hesap ve risk ayarları üst çubuktadır. Kaldıraç ayarı backtest sonucunu değiştirmez: işlem başına risk sabit tutulunca kaldıraç yalnızca teminatı ve likidasyon fiyatını belirler (Sinyaller sekmesinde işlem planında görünür). Dolar gösterimi basittir: her işlemde aynı tutar riske edilir (bileşik büyüme yok) ve aynı anda açılan tüm işlemler alınmış sayılır.</div></div>`;
+  h += rulesCard() + robustCard() + momentumCard();
+  if (r) h += `<h3 style="margin:24px 0 10px">Normal backtest <span class="sub" style="font-weight:400">(bugünün popüler coinleriyle, ayarlar sabit — iyimser)</span></h3>`;
+  if (!r) h += `<div class="empty">Henüz backtest çalıştırılmadı.</div>`;
+  else {
+    const o = r.overall;
+    h += `<div class="card"><p class="verdict">${r.verdict}</p><div class="sub">Ücret %${r.params.fee_pct} + kayma %${r.params.slippage_pct} (her yön için) her işlemden düşüldü. Aynı mumda stop ve hedef görülürse stop önce sayıldı.</div></div>
+    <div class="card"><h3>Kümülatif sonuç</h3>${curveSvg(r.curve, r.split_ts)}</div>
+    <div class="card"><h3>Dönemlere göre</h3><table><tr><th></th><th class="n">Tümü</th><th class="n">İlk %60</th><th class="n">Son %40</th></tr>
+      ${mrow("İşlem sayısı", m => m.n, o, r.first, r.last)}
+      ${mrow("İsabet oranı", m => m.win_rate + "%", o, r.first, r.last)}
+      ${mrow("Ortalama kazanç", m => fm(m.avg_win), o, r.first, r.last)}
+      ${mrow("Ortalama kayıp", m => fm(m.avg_loss), o, r.first, r.last)}
+      ${mrow("Beklenti (işlem başına)", m => `<span class="${cls(m.expectancy)}">${fm(m.expectancy)}</span>`, o, r.first, r.last)}
+      ${mrow("%95 güven aralığı", m => m.ci_lo == null ? "-" : ci(m), o, r.first, r.last)}
+      ${mrow("t-değeri", m => m.t_stat ?? "-", o, r.first, r.last)}
+      ${mrow("Ücret öncesi beklenti", m => fm(m.gross_expectancy), o, r.first, r.last)}
+      ${mrow("Ücret + kayma maliyeti", m => fm(-m.cost_r, false), o, r.first, r.last)}
+      ${mrow("Kâr faktörü", m => pct(m.profit_factor), o, r.first, r.last)}
+      ${mrow("Toplam", m => `<span class="${cls(m.total_r)}">${fm(m.total_r)}</span>`, o, r.first, r.last)}
+      ${mrow("En büyük düşüş", m => fm(-m.max_dd), o, r.first, r.last)}
+      ${mrow("En uzun kayıp serisi", m => m.max_loss_streak + " işlem", o, r.first, r.last)}</table>
+      <div class="sub" style="margin-top:6px">İki dönem arasındaki fark, sonucun tutarlı olup olmadığını gösterir. Ayarları değiştirirsen "Son %40" sonucuna güven, "İlk %60"a değil.</div></div>
+    <div class="two">${mtable("Yöne göre", r.by_dir)}${mtable("Skora göre", r.by_score)}</div>
+    <div class="card"><h3>Coin bazında</h3><table><tr><th></th><th class="n">İşlem</th><th class="n">İsabet</th><th class="n">Toplam</th><th class="n">Al-tut (dönem)</th></tr>
+      ${Object.entries(r.by_symbol).map(([k, m]) => `<tr><td>${k}</td><td class="n">${m.n}</td><td class="n">${m.win_rate}%</td><td class="n ${cls(m.total_r)}">${fm(m.total_r)}</td><td class="n ${cls(r.buy_hold[k])}">${r.buy_hold[k] > 0 ? "+" : ""}${r.buy_hold[k]}%</td></tr>`).join("")}</table></div>
+    <div class="card"><h3>Pozisyonlar nasıl kapandı</h3><div class="kv">${Object.entries(r.exits).map(([k, v]) => `<span>${k}</span><span>${v} işlem</span>`).join("")}</div></div>`;
+  }
+  h += histCard();
+  $("btView").innerHTML = h;
+  document.querySelectorAll("#btView [data-u]").forEach(x => x.onclick = () => { unit = x.dataset.u; renderBt(); });
+  [["bt_ms", "min_score", 0, 100], ["bt_sa", "stop_atr", 0.5, 6], ["bt_adx", "min_adx", 0, 60], ["bt_n", "n_symbols", 3, 60], ["bt_days", "days", 90, 1825], ["bt_hold", "max_hold_h", 24, 720], ["bt_cost", "cost_mult", 0.5, 5]].forEach(([id, k, lo, hi]) => {
+    const e = $(id); if (e) e.onchange = () => { const v = parseFloat(e.value); btP[k] = isNaN(v) ? btP[k] : Math.min(hi, Math.max(lo, v)); };
+  });
+  const nw = $("bt_new"); if (nw) nw.onchange = () => { btP.new_only = nw.checked ? 1 : 0; };
+  const sn = $("bt_sn"); if (sn) sn.onchange = () => { btP.stop_snap = +sn.value; };
+  const start = (url, btn) => async () => {
+    btn.disabled = true; btn.textContent = "Başlatılıyor…";
+    try {
+      const res = await fetch(url, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(btP)});
+      if (!res.ok) throw new Error(res.status === 404 ? "Sunucu eski sürüm: PowerShell penceresini kapatıp python app.py ile yeniden başlat." : "Sunucu hatası " + res.status);
+    } catch (e) { alert(e.message); }
+    setTimeout(loadBt, 400);
+  };
+  const b = $("btRun"); if (b) b.onclick = start("/api/backtest", b);
+  const rb = $("rbRun"); if (rb) rb.onclick = start("/api/robust", rb);
+  const mm = $("mmRun"); if (mm) mm.onclick = start("/api/momentum", mm);
+  const rl = $("rlRun"); if (rl) rl.onclick = start("/api/rules", rl);
+}
+async function loadBt() {
+  try { BT = await (await fetch("/api/backtest")).json(); renderBt(); } catch (e) {}
+}
+
+// ---------- Sanal işlem ----------
+let PP = null;
+const when = ms => new Date(ms).toLocaleString("tr-TR", {day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit"});
+const usdS = (v, signed = true) => { const a = Math.abs(v || 0); return ((v || 0) < 0 ? "−" : signed && v > 0 ? "+" : "") + "$" + a.toLocaleString("tr-TR", {minimumFractionDigits: 2, maximumFractionDigits: 2}); };
+const rS = v => v == null ? "-" : (v > 0 ? "+" : "") + (Math.round(v * 100) / 100) + "R";
+let ppView = "sum", chTf = "1h", CH = {};
+const ppNav = () => `<div class="tools"><button data-pv="sum" class="${ppView === "sum" ? "on" : ""}">Özet</button><button data-pv="chart" class="${ppView === "chart" ? "on" : ""}">Açık işlem grafikleri</button></div>`;
+const bindNav = () => document.querySelectorAll("#paperView [data-pv]").forEach(b => b.onclick = () => { ppView = b.dataset.pv; renderPaper(); });
+
+function candleSvg(cs0, o) {
+  if (!cs0 || cs0.length < 2) return `<div class="sub">Yeterli mum yok.</div>`;
+  const cs = cs0.map(x => x.slice()), L = cs[cs.length - 1];
+  if (o.mark) { L[4] = o.mark; L[2] = Math.max(L[2], o.mark); L[3] = Math.min(L[3], o.mark); }   // son mumu anlık fiyatla güncelle
+  const W = 900, H = 360, ml = 8, mr = 170, mt = 14, mb = 24, pw = W - ml - mr, ph = H - mt - mb, n = cs.length, st = pw / n;
+  const s = o.dir === "LONG" ? 1 : -1;
+  let lo = Math.min(...cs.map(x => x[3]), o.entry), hi = Math.max(...cs.map(x => x[2]), o.entry);
+  const span = (hi - lo) || hi * 0.01;
+  const lv = [{k: "Giriş", v: o.entry, c: "var(--ink)", d: "5 4"}, {k: "Stop", v: o.stop, c: "var(--short)", d: ""},
+    {k: o.tp2 == null ? "TP" : "TP1", v: o.tp1, c: "var(--long)", d: ""}, {k: "TP2", v: o.tp2, c: "var(--long)", d: "5 4"}, {k: "Son", v: o.mark, c: "var(--warn)", d: "2 3"}];
+  if (o.tp2 == null) lv.splice(3, 1);
+  if (o.liq) lv.push({k: "Likidasyon", v: o.liq, c: "var(--short)", d: "1 3"});
+  if (o.tp1_done && o.stop0 !== o.stop) lv.push({k: "İlk stop", v: o.stop0, c: "var(--short)", d: "2 4", faint: true});
+  lv.forEach(x => { x.in = x.v > 0 && x.v >= lo - 1.5 * span && x.v <= hi + 1.5 * span; });
+  lv.filter(x => x.in).forEach(x => { lo = Math.min(lo, x.v); hi = Math.max(hi, x.v); });
+  const pad = (hi - lo) * 0.06; lo -= pad; hi += pad;
+  const Y = v => mt + (hi - v) / (hi - lo) * ph, X = i => ml + (i + 0.5) * st;
+  let g = "";
+  for (let k = 0; k <= 4; k++) { const v = lo + (hi - lo) * k / 4, y = Y(v); g += `<line x1="${ml}" x2="${ml + pw}" y1="${y}" y2="${y}" stroke="var(--line)" stroke-width="0.6"/>`; }
+  const bw = Math.max(1.5, st * 0.62);
+  cs.forEach((c, i) => {
+    const up = c[4] >= c[1], col = up ? "var(--long)" : "var(--short)", x = X(i), yo = Y(c[1]), yc = Y(c[4]);
+    g += `<line x1="${x}" x2="${x}" y1="${Y(c[2])}" y2="${Y(c[3])}" stroke="${col}" stroke-width="1"/><rect x="${x - bw / 2}" y="${Math.min(yo, yc)}" width="${bw}" height="${Math.max(1, Math.abs(yo - yc))}" fill="${col}"/>`;
+  });
+  const stepMs = cs.length > 1 ? cs[1][0] - cs[0][0] : 3600000;
+  const ei = cs.findIndex(c => o.entry_ts >= c[0] && o.entry_ts < c[0] + stepMs);
+  if (ei >= 0) g += `<line x1="${X(ei)}" x2="${X(ei)}" y1="${mt}" y2="${mt + ph}" stroke="var(--ink)" stroke-width="0.8" stroke-dasharray="3 4" opacity="0.6"/>`;
+  const labs = [];
+  lv.forEach(x => {
+    const pctv = ((x.v / o.entry - 1) * 100), pt = (pctv >= 0 ? "+" : "") + pctv.toFixed(1) + "%";
+    if (x.in) {
+      const y = Y(x.v);
+      g += `<line x1="${ml}" x2="${ml + pw}" y1="${y}" y2="${y}" stroke="${x.c}" stroke-width="${x.k === "Son" ? 1 : 1.4}" stroke-dasharray="${x.d}" opacity="${x.faint ? 0.5 : 1}"/>`;
+      labs.push({y, t: `${x.k} ${fmt(x.v)} (${pt})`, c: x.c});
+    } else if (x.v > 0) {
+      const up = x.v > hi, y = up ? mt + 7 : mt + ph - 7;
+      labs.push({y, t: `${up ? "↑" : "↓"} ${x.k} ${fmt(x.v)} (${pt})`, c: x.c});
+    } else {
+      labs.push({y: mt + ph - 7, t: `↓ ${x.k} ${fmt(x.v)} (ulaşılamaz)`, c: x.c});
+    }
+  });
+  labs.sort((a, b) => a.y - b.y);
+  for (let i = 1; i < labs.length; i++) labs[i].y = Math.max(labs[i].y, labs[i - 1].y + 13);
+  labs.forEach(l => { g += `<text x="${ml + pw + 6}" y="${l.y + 4}" style="fill:${l.c};font-weight:600">${l.t}</text>`; });
+  if (ei >= 0) {
+    const x = X(ei), y = Y(o.entry), d = s === 1 ? `${x},${y - 3} ${x - 6},${y + 8} ${x + 6},${y + 8}` : `${x},${y + 3} ${x - 6},${y - 8} ${x + 6},${y - 8}`;
+    g += `<polygon points="${d}" fill="var(--ink)"/>`;
+  }
+  const nt = 6;
+  for (let k = 0; k < nt; k++) {
+    const i = Math.round((n - 1) * k / (nt - 1)), tx = Math.min(Math.max(X(i), ml + 30), ml + pw - 30);
+    g += `<text x="${tx}" y="${H - 6}" text-anchor="middle">${when(cs[i][0])}</text>`;
+  }
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${o.symbol} mum grafiği: giriş, stop ve hedef seviyeleri">${g}</svg>`;
+}
+
+function sizeBlock(o) {
+  const s = o.dir === "LONG" ? 1 : -1, dist = Math.abs(o.entry - o.stop0), N = o.notional, qty = N / o.entry;
+  const r1 = s * (o.tp1 - o.entry) / dist, r2 = s * (o.tp2 - o.entry) / dist;
+  const g1 = o.tp1 > 0 ? 0.5 * r1 * o.risk_usd : null;
+  const gTp2 = o.tp2 > 0 ? (o.tp1_done ? 0.5 * r2 : 0.5 * r1 + 0.5 * r2) * o.risk_usd : null;
+  const lv = o.lev, margin = o.margin_usd, mm = 0.005, liq = lv > 1 ? (s === 1 ? o.entry * (1 - 1 / lv + mm) : o.entry * (1 + 1 / lv - mm)) : null;
+  const liqBad = liq != null && (s === 1 ? liq >= o.stop : liq <= o.stop);
+  const bal = PP.balance || 1;
+  return `<div class="two" style="margin-top:10px"><div class="kv">
+      <span>Pozisyon büyüklüğü</span><span><b>${usdS(N, false)}</b> <span class="sub">(bakiyenin %${(N / bal * 100).toFixed(0)}'i, ${qty.toLocaleString("tr-TR", {maximumSignificantDigits: 5})} ${o.symbol.split("/")[0]})</span></span>
+      <span>Teminat (${lv}x kaldıraç)</span><span>${usdS(margin, false)}</span>
+      <span>Likidasyon fiyatı</span><span>${liq == null ? "-" : fmt(liq)} ${liqBad ? `<span class="dn">⚠ stop'tan önce: stopa varmadan likide olursun</span>` : ""}</span>
+      <span>Kalan pozisyon</span><span>%${Math.round(o.rem * 100)}${o.tp1_done ? " <span class='sub'>(TP1'de yarısı kapandı, stop girişte)</span>" : ""}</span></div>
+    <div class="kv">
+      <span>Stop olursa</span><span class="dn">${o.tp1_done ? "≈ " + usdS(0, false) + " <span class='sub'>(stop girişte; ücret hariç)</span>" : "−" + usdS(liqBad ? margin : o.risk_usd, false) + (liqBad ? " <span class='sub'>(likidasyon: teminatın tamamı)</span>" : " <span class='sub'>(risk)</span>")}</span>
+      <span>${o.tp1_done ? "TP1 (alındı)" : "TP1'de (yarısı kapanır)"}</span><span class="up">${g1 == null ? "ulaşılamaz" : o.tp1_done ? "alındı" : usdS(g1)}</span>
+      <span>TP2'de ${o.tp1_done ? "(kalan için)" : "(toplam)"}</span><span class="up">${gTp2 == null ? "<span class='dn'>ulaşılamaz (fiyat sıfırın altında)</span>" : usdS(gTp2)}</span>
+      <span>Anlık</span><span class="${cls(o.unreal_usd)}">${usdS(o.unreal_usd)} <span class="sub">(${rS(o.unreal_r)})</span></span></div></div>`;
+}
+
+function chartCard(o) {
+  const c = CH[o.symbol + "|" + chTf];
+  const body = !c ? `<div class="sub" style="padding:30px 0">Grafik yükleniyor…</div>` : c.err ? `<div class="sub dn">Grafik alınamadı: ${c.err}</div>` : candleSvg(c.candles, o);
+  return `<div class="card"><div class="tools" style="margin:0 0 6px"><b style="font-size:17px">${o.symbol}</b><span class="${o.dir === "LONG" ? "up" : "dn"}"><b>${o.dir === "LONG" ? "Long" : "Short"}</b></span>
+    <span class="sub">Giriş: ${when(o.entry_ts)} · fiyat ${fmt(o.entry)}</span></div>${body}${sizeBlock(o)}</div>`;
+}
+
+function ensureChart(sym) {
+  const key = sym + "|" + chTf, c = CH[key];
+  if (c && (c.busy || Date.now() - c.t < 30000)) return;
+  CH[key] = Object.assign({}, c || {}, {busy: true, t: c ? c.t : 0});
+  fetch("/api/paper/chart?symbol=" + encodeURIComponent(sym) + "&tf=" + chTf).then(r => r.json()).then(d => {
+    CH[key] = d.error ? {err: d.error, t: Date.now()} : {candles: d.candles, t: Date.now()};
+  }).catch(e => { CH[key] = {err: String(e), t: Date.now()}; }).then(() => { if (ppView === "chart") renderCharts(); });
+}
+
+function renderCharts() {
+  const p = PP;
+  let h = ppNav() + `<div class="tools"><span class="sub">Zaman dilimi:</span><button data-ctf="1h" class="${chTf === "1h" ? "on" : ""}">1 saat</button><button data-ctf="4h" class="${chTf === "4h" ? "on" : ""}">4 saat</button>
+    <span class="sub">Fiyat 10 sn'de, mumlar 30 sn'de bir yenilenir. ▲▼ işareti ve dikey çizgi giriş mumunu gösterir.</span></div>`;
+  if (!p.open.length) h += `<div class="card"><div class="sub">Açık pozisyon yok. Bir işlem açılınca grafiği burada görünür.</div></div>`;
+  p.open.forEach(o => { h += chartCard(o); });
+  $("paperView").innerHTML = h; bindNav();
+  document.querySelectorAll("#paperView [data-ctf]").forEach(b => b.onclick = () => { chTf = b.dataset.ctf; renderCharts(); });
+  p.open.forEach(o => ensureChart(o.symbol));
+}
+
+function renderPaper() {
+  if (ppView === "chart") { renderCharts(); return; }
+  const p = PP, m = p.metrics || {n: 0}, n = p.total_closed, locked = n > 0 || p.open.length > 0;
+  let verdict;
+  if (n < 30) verdict = `Henüz ${n} kapanmış işlem var. Bu kadar azıyla hiçbir sonuca varılamaz.`;
+  else if (n < 100) verdict = "Erken aşama: hata payı hâlâ büyük. En az 100 kapanmış işlem bekle.";
+  else if (m.expectancy - 2 * (p.se || 0) > 0) verdict = "İşlem başına beklenti sıfırdan açıkça yüksek. Backtest sonucuyla tutarlı, yine de küçük başla.";
+  else if (m.expectancy > 0) verdict = "Beklenti pozitif ama hata payı sıfırı kapsıyor: henüz kanıt sayılmaz.";
+  else verdict = "Beklenti sıfır ya da negatif: canlıda backtest'teki avantaj görünmüyor. Gerçek parayla kullanma.";
+  let h = ppNav() + `<div class="card"><div class="tools" style="margin:0"><b>${p.active ? "Çalışıyor" : "Duraklatıldı"}</b>
+      <button id="pp_toggle">${p.active ? "Yeni işlem açmayı durdur" : p.started ? "Devam ettir" : "Başlat"}</button><button id="pp_reset">Sıfırla</button></div>
+    <div class="sub" style="margin-top:8px">Kural seti: ${ruleTxt(p.params)}. Sinyaller her yeni 4 saatlik mum kapanışında aranır; giriş sonraki 1 saatlik mumun açılışındadır. Gerçek emir verilmez. Sunucu (PowerShell penceresi) kapalıyken işlem açılmaz ve pozisyonlar yönetilmez; açılınca açık pozisyonlar kaldığı yerden devam eder. Taranan evren hacme göre ilk ${"30"} coindir (backtest 10 coinle yapılmıştı).</div></div>
+    <div class="card"><h3>Bakiye</h3>
+      <div class="kv"><span>Başlangıç bakiyesi</span><span><input id="pp_eq" type="number" min="10" step="100" value="${p.equity0}" style="width:110px" ${locked ? "disabled title='İşlem geçmişi varken değişmez; değiştirmek için Sıfırla'" : ""}> $</span>
+      <span>Güncel bakiye (kapanan işlemler eklenmiş)</span><span><b class="${cls(p.balance - p.equity0)}">${usdS(p.balance, false)}</b> <span class="sub">(${usdS(p.balance - p.equity0)})</span></span>
+      <span>Açık pozisyonların anlık K/Z</span><span class="${cls(p.unreal_usd)}">${usdS(p.unreal_usd)}</span>
+      <span>Toplam varlık (açıklar dahil)</span><span>${usdS(p.equity_now, false)}</span>
+      <span>Pozisyon büyüklüğü</span><span><select id="pp_mode"><option value="risk" ${p.size_mode === "risk" ? "selected" : ""}>Risk bazlı (stopta sabit % kayıp)</option><option value="lev" ${p.size_mode === "lev" ? "selected" : ""}>Kaldıraç bazlı (teminat × kaldıraç)</option></select></span>
+      <span>Kaldıraç</span><span><input id="pp_lev" type="number" min="1" max="20" step="1" value="${p.lev}" style="width:70px"> x</span>
+      ${p.size_mode === "lev" ? `<span>Pozisyon başına teminat</span><span><input id="pp_mp" type="number" min="1" max="100" step="5" value="${p.margin_pct}" style="width:70px"> % <span class="sub">(sonraki işlem: teminat ${usdS(p.next_margin_usd, false)} → pozisyon ${usdS(p.next_notional_usd, false)}; stopta kayıp stop uzaklığına göre değişir)</span></span>`
+      : `<span>İşlem başına risk</span><span><input id="pp_rk" type="number" min="0.1" max="5" step="0.1" value="${p.risk_pct}" style="width:70px"> % <span class="sub">(sonraki işlem için stopta ${usdS(p.next_risk_usd, false)} kayıp; pozisyon stop uzaklığına göre belirlenir)</span></span>`}
+      <span>Açık pozisyonların toplamı</span><span>${usdS(p.exposure_usd, false)} <span class="sub">(bakiyenin ${(p.exposure_usd / (p.balance || 1)).toFixed(1)}x'i, kullanılan teminat ${usdS(p.margin_used_usd, false)})</span>${p.exposure_usd / (p.balance || 1) > p.lev ? ` <span class="dn">⚠ toplam pozisyon kaldıraç sınırının üstünde: gerçekte bu kadar teminatın olmazdı, sanal işlem yine de hepsini açar</span>` : ""}</span>
+      <span class="sub" style="grid-column:1/-1">Bu ayarlar yalnızca sonradan açılan pozisyonlara uygulanır. Sinyal kuralları ve R sonuçları büyüklükten bağımsızdır. Stop, likidasyon fiyatının ötesindeyse pozisyon teminatın tamamını kaybederek kapanır.</span></div></div>
+    <div class="card"><h3>Sonuç</h3>
+      ${n ? `<div class="kv"><span>Kapanmış işlem</span><span>${n}</span><span>İsabet oranı</span><span>${m.win_rate}%</span>
+      <span>İşlem başına beklenti</span><span class="${cls(m.expectancy)}">${rS(m.expectancy)}${p.se != null ? ` <span class="sub">± ${Math.round(p.se * 100) / 100}R (hata payı)</span>` : ""}</span>
+      <span>Toplam</span><span class="${cls(m.total_r)}">${rS(m.total_r)} <span class="sub">(${usdS(p.balance - p.equity0)})</span></span><span>En büyük düşüş</span><span>${rS(-m.max_dd)}</span></div>` : `<div class="sub">Henüz kapanmış işlem yok.</div>`}
+      <p class="verdict" style="margin-top:10px">${verdict}</p></div>
+    <div class="card"><h3>Açık pozisyonlar (${p.open.length})</h3>${p.open.length ? `<table><tr><th>Coin</th><th>Yön</th><th class="n">Giriş</th><th class="n">Stop</th><th class="n">TP1</th><th class="n">TP2</th><th class="n">Son fiyat</th><th class="n">Büyüklük</th><th class="n">Açık K/Z</th><th>Durum</th></tr>
+      ${p.open.map(o => `<tr><td>${o.symbol}</td><td class="${o.dir === "LONG" ? "up" : "dn"}">${o.dir === "LONG" ? "Long" : "Short"}</td><td class="n">${fmt(o.entry)}</td><td class="n">${fmt(o.stop)}</td><td class="n">${fmt(o.tp1)}</td><td class="n">${fmt(o.tp2)}</td><td class="n">${fmt(o.mark)}</td><td class="n">${usdS(o.notional, false)}</td><td class="n ${cls(o.unreal_usd)}">${usdS(o.unreal_usd)} <span class="sub">(${rS(o.unreal_r)})</span></td><td>${o.tp1_done ? "TP1 alındı, stop girişte" : "Giriş yapıldı " + when(o.entry_ts)}</td></tr>`).join("")}</table>` : `<div class="sub">Açık pozisyon yok.</div>`}</div>
+    <div class="card"><h3>Kapanan işlemler${n > p.closed.length ? ` (son ${p.closed.length})` : ""}</h3>${p.closed.length ? `<table><tr><th>Kapanış</th><th>Coin</th><th>Yön</th><th class="n">Sonuç</th><th class="n">R</th><th>Neden</th><th class="n">Süre</th></tr>
+      ${p.closed.map(t => `<tr><td>${when(t.t_out)}</td><td>${t.symbol}</td><td>${t.dir === "LONG" ? "Long" : "Short"}</td><td class="n ${cls(t.pnl_usd)}">${t.pnl_usd == null ? "-" : usdS(t.pnl_usd)}</td><td class="n ${cls(t.r)}">${rS(t.r)}</td><td>${t.reason}</td><td class="n">${t.hours}s</td></tr>`).join("")}</table>` : `<div class="sub">Henüz yok.</div>`}</div>
+    <div class="card"><h3>Olay günlüğü</h3>${p.events.length ? `<div class="kv">${p.events.map(e => `<span>${when(e.t)}</span><span>${e.text}</span>`).join("")}</div>` : `<div class="sub">Henüz yok.</div>`}</div>`;
+  $("paperView").innerHTML = h; bindNav();
+  const tg = $("pp_toggle"); if (tg) tg.onclick = async () => { await fetch("/api/paper", {method: "POST", body: JSON.stringify({action: p.active ? "stop" : "start"})}); loadPaper(); };
+  const cfg = async () => {
+    const b = {action: "config", equity: +$("pp_eq").value, size_mode: $("pp_mode").value, lev: +$("pp_lev").value};
+    if ($("pp_rk")) b.risk_pct = +$("pp_rk").value; if ($("pp_mp")) b.margin_pct = +$("pp_mp").value;
+    await fetch("/api/paper", {method: "POST", body: JSON.stringify(b)}); loadPaper();
+  };
+  ["pp_eq", "pp_mode", "pp_lev", "pp_rk", "pp_mp"].forEach(id => { const e = $(id); if (e) e.onchange = cfg; });
+  const rs = $("pp_reset"); if (rs) rs.onclick = async () => { if (confirm("Tüm sanal işlem geçmişi silinecek. Emin misin?")) { await fetch("/api/paper", {method: "POST", body: JSON.stringify({action: "reset"})}); loadPaper(); } };
+}
+async function loadPaper() { try { PP = await (await fetch("/api/paper")).json(); renderPaper(); } catch (e) {} }
+document.querySelectorAll("[data-v]").forEach(b => b.onclick = () => {
+  view = b.dataset.v;
+  document.querySelectorAll("[data-v]").forEach(x => x.classList.toggle("on", x === b));
+  $("sigView").hidden = view !== "sig"; $("btView").hidden = view !== "bt"; $("paperView").hidden = view !== "paper"; $("trendView").hidden = view !== "trend"; $("scalpView").hidden = view !== "scalp";
+  if (view === "bt") loadBt(); if (view === "paper") loadPaper(); if (view === "trend") loadTrend(); if (view === "scalp") loadScalp();
+});
+
+// ---------- Scalp (ayrı sanal işlem) ----------
+let SC = null;
+function scalpRender() {
+  const t = SC, c = t.cfg, z = t.sizing, p = t.pos, st = t.stats, ind = t.ind || {}, bt = t.bt;
+  const costR = c.risk_pct ? z.cost_pct_bal / c.risk_pct : 0;
+  const syms = Array.from(new Set([c.symbol, "BTC/USDT", "ETH/USDT", "SOL/USDT", ...(t.symbols || [])]));
+  const sel = (id, opts, v) => `<select id="${id}">${opts.map(([k, l]) => `<option value="${k}" ${String(k) === String(v) ? "selected" : ""}>${l}</option>`).join("")}</select>`;
+  const inp = (id, v, min, max, step, w = 70) => `<input id="${id}" type="number" min="${min}" max="${max}" step="${step}" value="${v}" style="width:${w}px">`;
+  const sigTxt = ind.signal === 1 ? `<span class="up">LONG sinyali</span>` : ind.signal === -1 ? `<span class="dn">SHORT sinyali</span>` : "Sinyal yok" + (c.entry === "cross" && ind.ema9 && ind.ema50 && ((ind.ema9 > ind.ema21 && ind.close > ind.ema50 && ind.rsi >= 50 && ind.rsi <= 70) || (ind.ema9 < ind.ema21 && ind.close < ind.ema50 && ind.rsi >= 30 && ind.rsi <= 50)) ? ` <span class="sub">(koşullar sağlanıyor ama kesişim daha önce oldu; yeni kesişim bekleniyor)</span>` : "");
+  const trendTxt = ind.close && ind.ema50 ? (ind.close > ind.ema50 ? `<span class="up">EMA50 üstü</span>` : `<span class="dn">EMA50 altı</span>`) : "-";
+  const chart = p && t.candles ? candleSvg(t.candles, {symbol: c.symbol, dir: p.dir, entry: p.entry, stop: p.stop, stop0: p.stop0 || p.stop, tp1: p.tp, tp2: null, mark: t.mark, entry_ts: p.entry_ts, tp1_done: !!p.be_done, liq: p.liq}) : "";
+  const btHtml = t.bt_running ? `<div class="sub">Test sürüyor… ${t.bt_progress ? `(veri ${t.bt_progress})` : ""}</div>` : t.bt_error ? `<div class="note">Test hatası: ${t.bt_error}</div>` : bt ? `
+      <div class="kv"><span>Ayarlar</span><span>${bt.auto ? `otomatik seçim (hacme göre ilk ${bt.n_symbols} coin)` : bt.cfg.symbol} · ${bt.cfg.tf} · ${bt.cfg.entry === "trend" ? "trend devam" : "kesişim"} · ${bt.cfg.lev}x · teminat %${bt.cfg.margin_pct} · risk %${bt.cfg.risk_pct} · ${bt.cfg.rr}R hedef · girişe stop ${+bt.cfg.be_pct ? "%" + bt.cfg.be_pct : "kapalı"}</span>
+      <span>Dönem</span><span>${when(bt.from)} – ${when(bt.to)} (${bt.days} gün)${bt.buy_hold != null ? ` · aynı dönemde coin ${pc(bt.buy_hold)}` : ""}</span>
+      ${bt.auto && bt.picks ? `<span>En çok seçilenler</span><span>${Object.entries(bt.picks).map(([k, v]) => `${k.replace("/USDT", "")} ${v}`).join(", ")}</span>` : ""}
+      <span>Sonuç (1.000 $ ile)</span><span><b class="${cls(bt.total_pct)}">${pc(bt.total_pct)}</b> · en büyük düşüş <span class="dn">−${bt.max_dd}%</span></span>
+      <span>İşlem</span><span>${bt.n} (günde ~${bt.per_day}) · isabet %${bt.win_rate ?? "-"} · ${Object.entries(bt.reasons).map(([k, v]) => `${k}: ${v}`).join(", ")}</span>
+      <span>İşlem başına ortalama</span><span class="${cls(bt.avg_r)}">${bt.avg_r == null ? "-" : (bt.avg_r > 0 ? "+" : "") + bt.avg_r + "R"} <span class="sub">(%95 aralık ${bt.ci_lo ?? "-"} … ${bt.ci_hi ?? "-"}R, t ${bt.t_stat ?? "-"})</span></span></div>
+      <p class="verdict" style="margin-top:8px">${bt.n < 30 ? "Çok az işlem: sonuç anlamlı değil." : bt.ci_hi < 0 ? "Bu ayarlarla kural anlamlı derecede zarar ettirmiş: aralığın üst ucu bile sıfırın altında." : bt.ci_lo > 0 ? "Bu ayarlarla sonuç anlamlı derecede pozitif; tek bir 30 günlük dönem olduğunu unutma." : "Sonuç sıfırdan anlamlı derecede farklı değil (şans payı içinde)."}</p>
+      <div class="sub">Test ${bt.cfg.tf} mumlarıyla yapılır (canlıda çıkışlar 1 dakikalık mumlarla kontrol edilir). Aynı mumda stop ve hedef görülürse stop sayılır. Her ayar değişikliğinden sonra yeniden çalıştır.</div>` : `<div class="sub">Henüz çalıştırılmadı. Başlatmadan önce mevcut ayarlarla son 30 günü dene.</div>`;
+  $("scalpView").innerHTML = `
+    <div class="card"><div class="tools" style="margin:0"><b>${t.active ? "Çalışıyor" : t.started ? "Durduruldu" : "Başlatılmadı"}</b>
+      <button id="sc_toggle">${t.active ? "Durdur" : "Başlat"}</button>${p ? `<button id="sc_close">Pozisyonu şimdi kapat</button>` : ""}<button id="sc_reset">Sıfırla</button>
+      ${t.halted ? `<span class="dn">Günlük kayıp sınırı doldu: bugün (UTC) yeni işlem yok</span>` : ""}</div>
+      <div class="sub" style="margin-top:8px">Sanal işlemdir, gerçek emir verilmez. Tek coin, aynı anda tek pozisyon. Seçilen zaman diliminde mum kapanır kapanmaz sinyal aranır (4 saati beklemez); giriş o anki fiyattan yapılır. LONG: EMA9 EMA21'i yukarı keser (trend devam modunda üstünde olması yeter), fiyat EMA50 üstünde, RSI 50-70. SHORT: tersi, RSI 30-50. Çıkış: hedef (kâr al), stop ya da likidasyon. Vadeli ücret %${t.fee_pct} + kayma %${t.slippage_pct} (yön başına). Bu sekme diğer sekmelerin pozisyonlarından tamamen ayrıdır.${t.error ? `<div class="note">Veri alınamadı: ${t.error}</div>` : ""}</div></div>
+    <div class="card"><h3>Ayarlar</h3><div class="tools" style="margin:0">
+      <label class="meta"><input id="sc_auto" type="checkbox" ${c.auto ? "checked" : ""}> Coini otomatik seç</label>
+      <label class="meta">Coin ${sel("sc_sym", syms.map(s => [s, s.replace("/USDT", "")]), c.symbol)}</label>
+      <label class="meta">Zaman dilimi ${sel("sc_tf", [["1m", "1 dk"], ["3m", "3 dk"], ["5m", "5 dk"], ["15m", "15 dk"]], c.tf)}</label>
+      <label class="meta">Yön ${sel("sc_side", [["both", "Long + short"], ["long", "Yalnız long"], ["short", "Yalnız short"]], c.side)}</label>
+      <label class="meta">Giriş ${sel("sc_entry", [["cross", "Kesişim (EMA9 EMA21'i keser)"], ["trend", "Trend devam (koşullar sağlandıkça)"]], c.entry)}</label></div>
+      ${c.auto ? `<div class="sub" style="margin-top:6px"><b>Otomatik seçim açık:</b> pozisyon yokken her ${c.tf} kapanışından birkaç saniye sonra hacme göre ilk ${(t.symbols || []).length || 50} coin taranır; son kapanan mumda sinyal veren coinlerden en yüksek hacimlisinde pozisyon açılır. Aynı anda tek pozisyon. Coin kutusu son seçilen coini gösterir.${t.auto_last ? ` Son tarama ${new Date(t.auto_last.t).toLocaleTimeString("tr-TR")}: ${t.auto_last.scanned} coin, ${t.auto_last.hits.length ? `sinyal: ${t.auto_last.hits.slice(0, 8).map(h => `<span class="${h[1] === "LONG" ? "up" : "dn"}">${h[0].replace("/USDT", "")}</span>`).join(", ")}${t.auto_last.picked ? ` → <b>${t.auto_last.picked.replace("/USDT", "")}</b> seçildi` : ""}` : "sinyal veren coin yok"}.` : " Henüz tarama yapılmadı."}</div>` : ""}
+      ${c.entry === "trend" ? `<div class="note" style="margin-top:6px">Trend devam modu: EMA9 EMA21'in üstündeyken (fiyat EMA50 üstünde, RSI 50-70) her mum kapanışında long açar; short için tersi. Bir işlem kapanınca koşullar hâlâ sağlanıyorsa sonraki kapanışta yenisi açılır. Çok daha fazla işlem demektir; işlem başına ücret toplam sonucu belirgin biçimde etkiler. Başlatmadan önce "Son 30 günü test et" ile karşılaştır.</div>` : ""}
+      <div class="tools" style="margin:8px 0 0">
+      <label class="meta">Kaldıraç ${inp("sc_lev", c.lev, 1, 50, 1)} x</label>
+      <label class="meta">Teminat ${inp("sc_mp", c.margin_pct, 5, 100, 5)} % bakiye</label>
+      <label class="meta">Risk ${inp("sc_rk", c.risk_pct, 0.1, 20, 0.1)} % bakiye / işlem</label>
+      <label class="meta">Hedef ${inp("sc_rr", c.rr, 0.3, 10, 0.1)} × risk</label>
+      <label class="meta">Girişe stop çekme ${sel("sc_be", [[0, "Kapalı"], [30, "Hedef yolunun %30'unda"], [50, "Hedef yolunun %50'sinde"], [70, "Hedef yolunun %70'inde"]].concat([0, 30, 50, 70].includes(+c.be_pct) ? [] : [[c.be_pct, `%${c.be_pct}`]]), +c.be_pct)}</label>
+      <label class="meta">Günlük kayıp sınırı ${inp("sc_dl", c.daily_loss_pct, 1, 100, 1)} %</label>
+      <label class="meta">Başlangıç bakiyesi ${inp("sc_eq", t.equity0, 10, 1e9, 100, 100)} $</label></div>
+      <div class="kv" style="margin-top:10px">
+        <span>Pozisyon büyüklüğü</span><span>${usdS(t.balance * c.margin_pct / 100 * c.lev, false)} <span class="sub">(teminat ${usdS(t.balance * c.margin_pct / 100, false)} × ${c.lev}x)</span></span>
+        <span>Stop uzaklığı</span><span>%${(z.stop * 100).toFixed(3)} fiyat hareketi → stopta ≈ ${usdS(t.balance * c.risk_pct / 100, false)} kayıp${z.clipped ? ` <span class="dn">(risk ayarı likidasyondan büyüktü; stop likidasyonun önüne çekildi, gerçek risk daha düşük)</span>` : ""}</span>
+        <span>Hedef uzaklığı</span><span>%${(z.tp * 100).toFixed(3)} fiyat hareketi → ≈ ${usdS(t.balance * c.risk_pct / 100 * c.rr, false)} kazanç (ücret hariç)</span>
+        <span>Likidasyon uzaklığı</span><span>%${(z.liq * 100).toFixed(2)}</span>
+        <span>Girişe stop çekme</span><span>${+c.be_pct ? `fiyat %${(z.tp * c.be_pct / 100 * 100).toFixed(3)} lehe gidince stop girişe (ücretleri karşılayacak kadar ötesine) çekilir; sonrasında stop olursa yaklaşık başa baş kapanır` : "kapalı: stop işlem boyunca yerinde kalır"}</span>
+        <span>İşlem başına ücret + kayma</span><span class="${costR > 0.2 ? "dn" : ""}">≈ %${z.cost_pct_bal} bakiye = riskin %${Math.round(costR * 100)}'i${costR > 0.2 ? " — maliyet çok yüksek: kazançların büyük kısmını yer. Kaldıracı ya da teminat payını düşürmek veya riski artırmak bu oranı düşürür." : ""}</span></div>
+      <div class="sub" style="margin-top:6px">Ayarlar açık pozisyona değil, sonraki işlemlere uygulanır. Kaldıraç kaybı büyütmez, stopu sıkılaştırır: risk sabitken kaldıraç arttıkça stop yaklaşır, daha sık stop olunur ve ücret payı büyür.</div></div>
+    <div class="two"><div class="card"><h3>Şu an · ${c.symbol.replace("/USDT", "")} ${c.tf}</h3><div class="kv">
+      <span>Fiyat</span><span><b>${t.mark ? fmt(t.mark) : "-"}</b>${t.mark_t ? ` <span class="sub">(${new Date(t.mark_t).toLocaleTimeString("tr-TR")})</span>` : ""}</span>
+      <span>EMA9 / EMA21</span><span>${ind.ema9 ? fmt(ind.ema9) + " / " + fmt(ind.ema21) : "-"}</span>
+      <span>Trend</span><span>${trendTxt}</span><span>RSI(14)</span><span>${ind.rsi != null ? ind.rsi.toFixed(1) : "-"}</span>
+      <span>Son kapanan mum</span><span>${sigTxt}${ind.bar_ts ? ` <span class="sub">(${when(ind.bar_ts)})</span>` : ""}</span></div></div>
+    <div class="card"><h3>Bakiye</h3><div class="kv">
+      <span>Başlangıç</span><span>${usdS(t.equity0, false)}</span>
+      <span>Kapanan işlemlerle bakiye</span><span><b class="${cls(t.balance - t.equity0)}">${usdS(t.balance, false)}</b> <span class="sub">(${usdS(t.balance - t.equity0)}, ${pc((t.balance / t.equity0 - 1) * 100)})</span></span>
+      ${p ? (() => { const eq = t.balance + p.unreal; return `<span>Açık pozisyon dahil</span><span><b class="${cls(eq - t.equity0)}">${usdS(eq, false)}</b> <span class="sub">(${usdS(eq - t.equity0)}, ${pc((eq / t.equity0 - 1) * 100)}; pozisyon kapanınca kesinleşir)</span></span>`; })() : ""}
+      <span>Bugün (UTC)</span><span class="${cls(t.today_pnl)}">${usdS(t.today_pnl)}</span>
+      <span>İşlem</span><span>${st.n}${st.n ? ` · isabet %${st.win_rate} · ortalama ${usdS(st.avg)} (${st.avg_r > 0 ? "+" : ""}${st.avg_r}R)${st.liqs ? ` · <span class="dn">${st.liqs} likidasyon</span>` : ""}` : ""}</span></div></div></div>
+    ${p ? `<div class="card"><h3>Açık pozisyon: <span class="${p.s === 1 ? "up" : "dn"}">${p.dir}</span> ${c.symbol}</h3><div class="kv">
+      <span>Giriş</span><span>${fmt(p.entry)} <span class="sub">(${when(p.entry_ts)})</span></span>
+      <span>Hedef (TP)</span><span class="up">${fmt(p.tp)}</span><span>Stop</span><span class="dn">${fmt(p.stop)}${p.be_done ? ` <span class="sub">(girişe çekildi; ilk stop ${fmt(p.stop0)})</span>` : p.be_pct ? ` <span class="sub">(fiyat ${fmt(p.entry + (p.tp - p.entry) * p.be_pct / 100)} olunca girişe çekilecek)</span>` : ""}</span><span>Likidasyon</span><span class="dn">${fmt(p.liq)}</span>
+      <span>Büyüklük</span><span>${usdS(p.notional, false)} (teminat ${usdS(p.margin, false)})</span>
+      <span>Anlık K/Z</span><span class="${cls(p.unreal)}"><b>${usdS(p.unreal)}</b> (${pc(p.unreal_pct)} bakiye, kapanış ücreti dahil)</span></div>${chart}</div>` : ""}
+    <div class="card"><h3>Bu ayarlarla son 30 gün</h3><button id="sc_bt" ${t.bt_running ? "disabled" : ""}>${t.bt_running ? "Test sürüyor…" : c.auto ? "Son 30 günü test et (otomatik seçim, ilk 20 coin; birkaç dakika sürer)" : "Son 30 günü test et"}</button><div style="margin-top:10px">${btHtml}</div></div>
+    <div class="card"><h3>Kapanan işlemler</h3>${t.trades.length ? `<div style="overflow-x:auto"><table><tr><th>Kapanış</th><th>Coin</th><th>Yön</th><th class="n">Giriş</th><th class="n">Çıkış</th><th class="n">Süre</th><th>Neden</th><th class="n">Sonuç</th></tr>${t.trades.map(x => `<tr><td>${when(x.exit_ts)}</td><td>${(x.symbol || "").replace("/USDT", "")}</td><td class="${x.dir === "LONG" ? "up" : "dn"}">${x.dir}</td><td class="n">${fmt(x.entry)}</td><td class="n">${fmt(x.exit)}</td><td class="n">${x.minutes} dk</td><td>${x.reason}</td><td class="n ${cls(x.pnl_usd)}">${usdS(x.pnl_usd)} <span class="sub">(${pc(x.pnl_pct)})</span></td></tr>`).join("")}</table></div>` : `<div class="sub">Henüz yok.</div>`}</div>
+    <div class="card"><h3>Olay günlüğü</h3>${t.events.length ? `<div class="kv">${t.events.map(e => `<span>${when(e.t)}</span><span>${e.text}</span>`).join("")}</div>` : `<div class="sub">Henüz yok.</div>`}</div>`;
+  const post = async b => { await fetch("/api/scalp", {method: "POST", body: JSON.stringify(b)}); setTimeout(loadScalp, 400); };
+  $("sc_toggle").onclick = () => post({action: t.active ? "stop" : "start"});
+  if ($("sc_close")) $("sc_close").onclick = () => { if (confirm("Açık sanal pozisyon anlık fiyattan kapatılsın mı?")) post({action: "close"}); };
+  $("sc_reset").onclick = () => { if (confirm("Scalp sekmesinin tüm geçmişi silinecek (diğer sekmeler etkilenmez). Emin misin?")) post({action: "reset"}); };
+  $("sc_bt").onclick = () => post({action: "backtest"});
+  const cfgPost = () => post({action: "config", auto: $("sc_auto").checked, symbol: $("sc_sym").value, tf: $("sc_tf").value, side: $("sc_side").value, entry: $("sc_entry").value, be_pct: +$("sc_be").value, lev: +$("sc_lev").value,
+    margin_pct: +$("sc_mp").value, risk_pct: +$("sc_rk").value, rr: +$("sc_rr").value, daily_loss_pct: +$("sc_dl").value, equity: +$("sc_eq").value});
+  if (c.auto) $("sc_sym").disabled = true;
+  ["sc_auto", "sc_sym", "sc_tf", "sc_side", "sc_entry", "sc_be", "sc_lev", "sc_mp", "sc_rk", "sc_rr", "sc_dl", "sc_eq"].forEach(id => { $(id).onchange = cfgPost; });
+}
+async function loadScalp() {
+  try { const r = await fetch("/api/scalp"); if (!r.ok) throw new Error(); SC = await r.json(); scalpRender(); }
+  catch (e) { $("scalpView").innerHTML = `<div class="card"><div class="note">Scalp verisi alınamadı. Sunucu eski sürümse PowerShell penceresini kapatıp python app.py ile yeniden başlat.</div></div>`; }
+}
+setInterval(() => {
+  const a = document.activeElement;
+  if (view === "scalp" && !(a && a.closest && a.closest("#scalpView") && (a.tagName === "INPUT" || a.tagName === "SELECT"))) loadScalp();
+}, 5000);
+
+// ---------- BTC trend (ayrı sanal takip) ----------
+let TR = null;
+function trendChart(ch) {
+  if (!ch || ch.close.length < 2) return "";
+  const W = 900, H = 240, p = 8, n = ch.close.length, vals = ch.close.concat(ch.ema.filter(v => v != null));
+  const lo = Math.min(...vals), hi = Math.max(...vals), X = i => p + i / (n - 1) * (W - 120), Y = v => H - 22 - (v - lo) / (hi - lo || 1) * (H - 30);
+  let g = "";
+  for (let i = 1; i < n; i++) {                       // fiyat çizgisi: EMA üstünde yeşil, altında kırmızı
+    const up = ch.close[i] > ch.ema[i];
+    g += `<line x1="${X(i - 1).toFixed(1)}" y1="${Y(ch.close[i - 1]).toFixed(1)}" x2="${X(i).toFixed(1)}" y2="${Y(ch.close[i]).toFixed(1)}" stroke="${up ? "var(--long)" : "var(--short)"}" stroke-width="1.6"/>`;
+  }
+  g += `<path d="${ch.ema.map((v, i) => `${i ? "L" : "M"}${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join("")}" fill="none" stroke="var(--mute)" stroke-width="1.2" stroke-dasharray="5 3"/>`;
+  const lc = ch.close[n - 1], le = ch.ema[n - 1], ly = [Y(lc), Y(le)], d = Math.abs(ly[0] - ly[1]) < 14 ? 7 : 0;
+  g += `<text x="${W - 112}" y="${ly[0] + 4 - (lc > le ? d : -d)}" style="fill:var(--ink);font-weight:600">BTC ${fmt(lc)}</text><text x="${W - 112}" y="${ly[1] + 4 + (lc > le ? d : -d)}">EMA200 ${fmt(le)}</text>`;
+  [0, Math.floor((n - 1) / 2), n - 1].forEach(i => { g += `<text x="${Math.min(Math.max(X(i), 40), W - 160)}" y="${H - 4}" text-anchor="middle">${day(ch.ts[i])}</text>`; });
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="BTC günlük kapanış ve 200 günlük EMA, son bir yıl">${g}</svg>`;
+}
+function renderTrend() {
+  const t = TR, inBtc = t.qty > 0;
+  const reg = t.regime === "UP" ? `<span class="up"><b>Üstünde</b></span>` : t.regime === "DOWN" ? `<span class="dn"><b>Altında</b></span>` : "-";
+  const curve = t.curve && t.curve.length >= 2 ? multiCurve([{name: "Trend kuralı", c: t.curve.map(x => [x[0], (x[1] / t.equity0 - 1) * 100]), col: "var(--ink)", w: 2}, {name: "BTC al-tut", c: t.curve.map(x => [x[0], (x[2] / t.equity0 - 1) * 100]), col: "var(--warn)"}]) : `<div class="sub">Eğri, takip başladıktan sonra her günlük kapanışta bir nokta ekler.</div>`;
+  $("trendView").innerHTML = `<div class="card"><div class="tools" style="margin:0"><b>${t.active ? "Takip ediliyor" : t.started ? "Durduruldu" : "Başlatılmadı"}</b>
+      <button id="tr_toggle">${t.active ? "Takibi durdur" : t.started ? "Devam ettir" : "Başlat"}</button><button id="tr_reset">Sıfırla</button>
+      <label class="meta">Başlangıç bakiyesi <input id="tr_eq" type="number" min="10" step="100" value="${t.equity0}" style="width:100px" ${t.started ? "disabled title='Takip başladıktan sonra değişmez; değiştirmek için Sıfırla'" : ""}> $</label></div>
+    <div class="sub" style="margin-top:8px">Kural: BTC'nin son kapanmış günlük mumu 200 günlük üssel ortalamanın (EMA200) üstündeyse BTC tutulur, altındaysa nakitte kalınır. Karar her gün 00:00 UTC'de (Türkiye saatiyle 03:00) bir kez verilir; başlatınca kural hemen bir kez uygulanır. Alım ve satımda ücret %${t.fee_pct} + kayma %${t.slippage_pct} düşülür. Gerçek emir verilmez. Bu sekme "Sanal işlem" sekmesinden tamamen ayrıdır; oradaki pozisyonları etkilemez. Sunucu kapalıyken karar verilmez, açılınca ilk dakikada kaldığı yerden devam eder.${t.error ? `<div class="note">Veri alınamadı: ${t.error}</div>` : ""}</div></div>
+    <div class="two"><div class="card"><h3>Şu an</h3><div class="kv">
+      <span>BTC fiyatı</span><span><b>${t.mark ? usdS(t.mark, false) : "-"}</b>${t.mark_t ? ` <span class="sub">(${new Date(t.mark_t).toLocaleTimeString("tr-TR", {hour: "2-digit", minute: "2-digit"})})</span>` : ""}</span>
+      <span>Son günlük kapanış</span><span>${t.close ? usdS(t.close, false) : "-"}</span>
+      <span>EMA200</span><span>${t.ema ? usdS(t.ema, false) : "-"}</span>
+      <span>Kapanış EMA200'ün</span><span>${reg} ${t.dist_pct != null ? `<span class="sub">(${pc(t.dist_pct)})</span>` : ""}</span>
+      <span>Kurala göre</span><span>${t.regime === "UP" ? "BTC tut" : t.regime === "DOWN" ? "Nakitte kal" : "-"}</span>
+      <span>Sanal pozisyon</span><span><b>${inBtc ? `${t.qty.toLocaleString("tr-TR", {maximumFractionDigits: 6})} BTC` : "Nakit"}</b>${inBtc && t.pos ? ` <span class="sub">(giriş ${usdS(t.pos.entry, false)}, ${when(t.pos.entry_ts)})</span>` : ""}</span></div></div>
+    <div class="card"><h3>Bakiye</h3><div class="kv">
+      <span>Başlangıç</span><span>${usdS(t.equity0, false)}</span>
+      <span>Güncel değer</span><span><b class="${cls(t.pnl)}">${usdS(t.equity, false)}</b> <span class="sub">(${usdS(t.pnl)}, ${pc(t.pnl_pct)})</span></span>
+      ${inBtc && t.unreal != null ? `<span>Açık pozisyon K/Z</span><span class="${cls(t.unreal)}">${usdS(t.unreal)} <span class="sub">(satış ücreti dahil)</span></span>` : ""}
+      <span>Aynı anda BTC alıp tutsaydın</span><span>${t.bh_equity != null ? `<span class="${cls(t.bh_equity - t.equity0)}">${usdS(t.bh_equity, false)}</span> <span class="sub">(${pc((t.bh_equity / t.equity0 - 1) * 100)})</span>` : "-"}</span>
+      <span>Takip başlangıcı</span><span>${t.started ? new Date(t.started).toLocaleString("tr-TR") : "-"}</span></div></div></div>
+    <div class="card"><h3>BTC ve EMA200 (son 1 yıl, günlük)</h3>${trendChart(t.chart)}<div class="sub">Fiyat çizgisi EMA200'ün üstündeyken yeşil, altındayken kırmızı. Kesikli çizgi EMA200.</div></div>
+    <div class="card"><h3>Takip sonucu</h3>${curve}</div>
+    <div class="card"><h3>Kapanan işlemler</h3>${t.trades.length ? `<table><tr><th>Giriş</th><th>Çıkış</th><th class="n">Giriş fiyatı</th><th class="n">Çıkış fiyatı</th><th class="n">Gün</th><th class="n">Sonuç</th></tr>${t.trades.map(x => `<tr><td>${when(x.entry_ts)}</td><td>${when(x.exit_ts)}</td><td class="n">${fmt(x.entry)}</td><td class="n">${fmt(x.exit)}</td><td class="n">${x.days}</td><td class="n ${cls(x.pnl_usd)}">${usdS(x.pnl_usd)} <span class="sub">(${pc(x.pnl_pct)})</span></td></tr>`).join("")}</table>` : `<div class="sub">Henüz yok. Bu kural yılda birkaç kez işlem yapar; uzun süre işlem olmaması normaldir.</div>`}</div>
+    <div class="card"><h3>Olay günlüğü</h3>${t.events.length ? `<div class="kv">${t.events.map(e => `<span>${when(e.t)}</span><span>${e.text}</span>`).join("")}</div>` : `<div class="sub">Henüz yok.</div>`}</div>`;
+  const post = async b => { await fetch("/api/trend", {method: "POST", body: JSON.stringify(b)}); setTimeout(loadTrend, 300); };
+  $("tr_toggle").onclick = () => post({action: t.active ? "stop" : "start"});
+  $("tr_reset").onclick = () => { if (confirm("BTC trend takibinin tüm geçmişi silinecek (Sanal işlem sekmesi etkilenmez). Emin misin?")) post({action: "reset"}); };
+  const eq = $("tr_eq"); if (eq) eq.onchange = () => post({action: "equity", equity: +eq.value});
+}
+async function loadTrend() {
+  try { const r = await fetch("/api/trend"); if (!r.ok) throw new Error(); TR = await r.json(); renderTrend(); }
+  catch (e) { $("trendView").innerHTML = `<div class="card"><div class="note">BTC trend verisi alınamadı. Sunucu eski sürümse PowerShell penceresini kapatıp python app.py ile yeniden başlat.</div></div>`; }
+}
+setInterval(() => { if (view === "trend" && !(document.activeElement && document.activeElement.id === "tr_eq")) loadTrend(); }, 15000);
+setInterval(() => { if (view === "bt" && (!BT || BT.status.running)) loadBt(); }, 3000);
+setInterval(() => { if (view === "paper" && !(document.activeElement && document.activeElement.closest && document.activeElement.closest("#paperView input"))) loadPaper(); }, 10000);
+const applySettings = () => {
+  equity = Math.max(1, +$("eq").value || 1000); riskPct = Math.max(0.1, +$("rk").value || 1); lev = Math.max(1, +$("lv").value || 1);
+  if (BT) renderBt(); if (PP) renderPaper(); if (selected) renderDetail();
+};
+["eq", "rk", "lv"].forEach(id => { $(id).onchange = applySettings; });
+</script>
+</body>
+</html>
